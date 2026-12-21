@@ -1,0 +1,59 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bizscope}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bizscope_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-bizscope}
+    volumes:
+      - bizscope_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bizscope} -d ${POSTGRES_DB:-bizscope}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DEBUG: ${DEBUG:-false}
+      SECRET_KEY: ${SECRET_KEY:-change-this-secret-key-before-production-32chars}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-bizscope}:${POSTGRES_PASSWORD:-bizscope_change_me}@db:5432/${POSTGRES_DB:-bizscope}
+      AI_PROVIDER: ${AI_PROVIDER:-disabled}
+      AI_CLOUD_BASE_URL: ${AI_CLOUD_BASE_URL:-https://api.openai.com/v1}
+      AI_CLOUD_API_KEY: ${AI_CLOUD_API_KEY:-}
+      AI_CLOUD_MODEL: ${AI_CLOUD_MODEL:-gpt-4o-mini}
+      GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
+      PAGESPEED_API_KEY: ${PAGESPEED_API_KEY:-}
+      EXPORT_STORAGE_DIR: /app/storage/exports
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+    volumes:
+      - bizscope_exports:/app/storage/exports
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  bizscope_pgdata:
+  bizscope_exports:
