@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   KeyRound,
+  Inbox,
   Users,
   CalendarClock,
   Target,
@@ -57,6 +58,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/admin/security", label: "Security Monitoring", icon: ShieldCheck, adminOnly: true },
   { to: "/admin/api-management", label: "API Management", icon: KeyRound, rootAdminOnly: true },
   { to: "/admin/login-management", label: "Login & Management", icon: Users, adminOnly: true },
+  { to: "/admin/contact-inquiries", label: "Customer Messages", icon: Inbox, rootAdminOnly: true },
   { to: "/followups", label: "Follow-Ups", icon: CalendarClock },
 ];
 

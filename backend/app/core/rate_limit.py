@@ -32,3 +32,5 @@ class SlidingWindowRateLimiter:
 auth_rate_limiter = SlidingWindowRateLimiter(max_requests=30, window_seconds=60)
 scan_rate_limiter = SlidingWindowRateLimiter(max_requests=30, window_seconds=60)
 discovery_rate_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
+contact_rate_limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=60)
+chat_rate_limiter = SlidingWindowRateLimiter(max_requests=30, window_seconds=60)

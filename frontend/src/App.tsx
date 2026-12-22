@@ -6,6 +6,7 @@ import { AppShell } from "@/layouts/AppShell";
 import { PageSpinner } from "@/components/ui";
 import { LandingPage } from "@/pages/LandingPage";
 import { ForgotPasswordPage, LoginPage, RegisterPage } from "@/pages/AuthPages";
+import { TermsPage } from "@/pages/TermsPage";
 
 const OverviewPage = lazy(() => import("@/pages/OverviewPage").then((m) => ({ default: m.OverviewPage })));
 const DiscoverPage = lazy(() => import("@/pages/DiscoverPage").then((m) => ({ default: m.DiscoverPage })));
@@ -20,6 +21,7 @@ const FollowUpsPage = lazy(() => import("@/pages/FollowUpsPage").then((m) => ({ 
 const ApiManagementPage = lazy(() => import("@/pages/ApiManagementPage").then((m) => ({ default: m.ApiManagementPage })));
 const SocialAuditPage = lazy(() => import("@/pages/SocialAuditPage").then((m) => ({ default: m.SocialAuditPage })));
 const MonitoringPage = lazy(() => import("@/pages/MonitoringPage").then((m) => ({ default: m.MonitoringPage })));
+const ContactInquiriesPage = lazy(() => import("@/pages/ContactInquiriesPage").then((m) => ({ default: m.ContactInquiriesPage })));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -46,6 +48,7 @@ export function App() {
           <Suspense fallback={<PageSpinner label="Loading page..." />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/terms" element={<TermsPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -133,6 +136,7 @@ export function App() {
               <Route path="/admin/security" element={<SecurityMonitoringPage />} />
               <Route path="/admin/api-management" element={<ApiManagementPage />} />
               <Route path="/admin/login-management" element={<AdminPage />} />
+              <Route path="/admin/contact-inquiries" element={<ContactInquiriesPage />} />
               <Route path="/followups" element={<FollowUpsPage />} />
               <Route path="/organizations" element={<OrganizationManagementPage />} />
             </Route>

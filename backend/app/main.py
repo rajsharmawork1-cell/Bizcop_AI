@@ -12,6 +12,7 @@ from app.api import (
     ai,
     audits,
     auth,
+    contact,
     dashboard,
     discovery,
     leads,
@@ -312,6 +313,7 @@ def create_app() -> FastAPI:
 
     prefix = settings.API_V1_PREFIX
     app.include_router(auth.router, prefix=prefix)
+    app.include_router(contact.router, prefix=prefix)
     app.include_router(discovery.router, prefix=prefix)
     app.include_router(audits.router, prefix=prefix)
     app.include_router(ai.router, prefix=prefix)

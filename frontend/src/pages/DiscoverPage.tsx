@@ -74,8 +74,9 @@ export function DiscoverPage() {
       if (!ok) return;
       try {
         await api.post("/leads/clear-unsaved");
-      } catch {
-        // ignore
+      } catch (err) {
+        notify(getErrorMessage(err), "error");
+        return;
       }
     }
     setContinent("");

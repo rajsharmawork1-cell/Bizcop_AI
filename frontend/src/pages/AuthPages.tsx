@@ -134,6 +134,9 @@ const loginSchema = z.object({
   email: z.string().email("Enter a valid email"),
   password: z.string().min(1, "Password is required"),
   mfa_code: z.string().optional(),
+  termsAccepted: z.boolean().refine((accepted) => accepted, {
+    message: "Please agree to the Terms and Conditions to sign in.",
+  }),
 });
 
 const registerSchema = z.object({
@@ -251,6 +254,31 @@ export function LoginPage() {
               </Link>
             </div>
           )}
+          <div>
+            <div className="flex items-start gap-2 text-sm text-slate-600">
+              <input
+                id="login-terms"
+                type="checkbox"
+                {...register("termsAccepted")}
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+              />
+              <div className="leading-6">
+                <label htmlFor="login-terms">I have read and agree to the </label>
+                <Link
+                  to="/terms"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-blue-700 underline hover:text-blue-900"
+                >
+                  Terms and Conditions
+                </Link>
+                .
+              </div>
+            </div>
+            {errors.termsAccepted && (
+              <p className="mt-1 text-xs text-rose-600">{errors.termsAccepted.message}</p>
+            )}
+          </div>
           <CaptchaWidget captcha={captcha} />
           <Button type="submit" loading={submitting} className="w-full">
             Sign In

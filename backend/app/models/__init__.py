@@ -30,6 +30,7 @@ from app.models.business import (
     BusinessSource,
     BusinessWebsite,
 )
+from app.models.contact import ContactInquiry
 from app.models.security_monitoring import (
     ActiveSession,
     ApiHealthLog,
@@ -91,6 +92,7 @@ __all__ = [
     "BusinessSource",
     "BusinessContact",
     "BusinessWebsite",
+    "ContactInquiry",
     "WebsiteAudit",
     "SSLAudit",
     "SEOAudit",
