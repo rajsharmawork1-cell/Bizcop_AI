@@ -68,18 +68,11 @@ def _serialize_staff_profile(profile: StaffProfile) -> dict[str, Any]:
     }
 
 
-def _employee_alpha_prefix(full_name: str) -> str:
-    decoded = decode_value(full_name) or full_name or ""
-    letters = re.sub(r"[^A-Za-z]", "", decoded).upper()
-    return (letters + "XXXXX")[:5]
-
-
 async def _generate_next_record_code(
     db: AsyncSession,
     *,
     organization_id: str,
     profile_category: str,
-    full_name: str = "",
 ) -> str:
     existing_codes = (
         await db.execute(
@@ -90,13 +83,12 @@ async def _generate_next_record_code(
         )
     ).scalars().all()
     if profile_category == "employee":
-        alpha = _employee_alpha_prefix(full_name)
         max_num = 0
         for code in existing_codes:
-            m = re.search(r"(\d{5})$", code or "")
+            m = re.search(r"^EMP-(\d+)$", code or "")
             if m:
                 max_num = max(max_num, int(m.group(1)))
-        return f"{alpha}{max_num + 1:05d}"
+        return f"EMP-{max_num + 1:04d}"
     prefix = "INT"
     max_num = 0
     pattern = re.compile(rf"^{prefix}-(\d+)$")

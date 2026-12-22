@@ -277,6 +277,16 @@ export function BusinessDetailPage() {
         .filter(Boolean)
         .join(", ")
     )}`;
+  const mapQuery = [
+    business.name,
+    business.address,
+    business.city,
+    business.state,
+    business.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const mapsEmbedKey = import.meta.env.VITE_GOOGLE_MAPS_EMBED_API_KEY?.trim();
 
   return (
     <div className="space-y-6">
@@ -438,6 +448,25 @@ export function BusinessDetailPage() {
       )}
 
       {/* Top Info & Dual / Combined Scores */}
+      {mapsEmbedKey && mapQuery && (
+        <Card className="overflow-hidden p-0">
+          <div className="px-5 pt-4">
+            <h2 className="text-sm font-semibold text-slate-900">Location</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Map preview provided by Google Maps.
+            </p>
+          </div>
+          <iframe
+            className="mt-3 h-64 w-full border-0"
+            title={`Google Maps location for ${business.name}`}
+            src={`https://www.google.com/maps/embed/v1/search?key=${encodeURIComponent(mapsEmbedKey)}&q=${encodeURIComponent(mapQuery)}`}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+          />
+        </Card>
+      )}
+
       <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-5">
         <Card className="p-5 space-y-2 text-sm">
           <h2 className="font-semibold text-slate-900 mb-3">Verified & Discovered Profile</h2>

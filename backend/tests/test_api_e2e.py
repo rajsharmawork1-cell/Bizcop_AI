@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from openpyxl import load_workbook
+from sqlalchemy import select
 
 # Use isolated temporary SQLite database for API integration tests
 _TMP_DB = Path(tempfile.gettempdir()) / "bizscope_test_api.db"
@@ -12,7 +14,9 @@ if _TMP_DB.exists():
     _TMP_DB.unlink()
 
 os.environ["DATABASE_URL"] = f"sqlite:///{_TMP_DB.as_posix()}"
-os.environ["EXPORT_STORAGE_DIR"] = str(Path(tempfile.gettempdir()) / "bizscope_test_exports")
+os.environ["EXPORT_STORAGE_DIR"] = str(
+    Path(tempfile.gettempdir()) / f"bizscope_test_exports_{os.getpid()}"
+)
 os.environ["AI_PROVIDER"] = "disabled"
 
 from app.core.config import get_settings  # noqa: E402
@@ -28,6 +32,7 @@ from sqlalchemy.ext.asyncio import (  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models.contact import ContactInquiry  # noqa: E402
 
 _e2e_engine = create_async_engine(f"sqlite+aiosqlite:///{_TMP_DB.as_posix()}", future=True)
 _e2e_session_local = async_sessionmaker(_e2e_engine, class_=AsyncSession, expire_on_commit=False)
@@ -41,6 +46,9 @@ async def _override_get_db():
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def setup_db():
     app.dependency_overrides[get_db] = _override_get_db
+    test_workbook = Path(os.environ["EXPORT_STORAGE_DIR"]) / "contact_inquiries.xlsx"
+    if test_workbook.exists():
+        test_workbook.unlink()
     async with _e2e_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield
@@ -73,6 +81,54 @@ async def test_full_api_workflow_and_tenant_isolation(setup_db) -> None:
         token_a = reg_a.json()["access_token"]
         headers_a = {"Authorization": f"Bearer {token_a}"}
 
+        contact = await client.post(
+            "/api/contact",
+            json={
+                "name": "=1+1",
+                "email": "customer@example.com",
+                "phone": "",
+                "organization": "Example Studio",
+                "topic": "Product question",
+                "message": "=HYPERLINK(\"https://example.com\")",
+                "privacy_notice_acknowledged": True,
+            },
+        )
+        assert contact.status_code == 201
+        inbox = await client.get("/api/contact/inquiries", headers=headers_a)
+        assert inbox.status_code == 200
+        assert inbox.json()["spreadsheet_synced"] is True
+        assert len(inbox.json()["items"]) == 1
+        assert inbox.json()["items"][0]["email"] == "customer@example.com"
+
+        chat_question = await client.post(
+            "/api/contact/chat-messages",
+            json={"question": "=Can I use the platform?"},
+        )
+        assert chat_question.status_code == 201
+        assert chat_question.json()["spreadsheet_synced"] is True
+        assert (
+            await client.post("/api/contact/chat-messages", json={"question": "   "})
+        ).status_code == 422
+        inbox = await client.get("/api/contact/inquiries", headers=headers_a)
+        assert inbox.status_code == 200
+        assert inbox.json()["chat_messages"][0]["question"] == "=Can I use the platform?"
+
+        workbook_path = Path(os.environ["EXPORT_STORAGE_DIR"]) / "contact_inquiries.xlsx"
+        workbook = load_workbook(workbook_path, data_only=False)
+        worksheet = workbook["Contact Messages"]
+        assert worksheet.max_row == 2
+        assert worksheet["C2"].value == "'=1+1"
+        assert worksheet["H2"].data_type == "s"
+        chat_worksheet = workbook["Chatbot Questions"]
+        assert chat_worksheet.max_row == 2
+        assert chat_worksheet["C2"].value == "'=Can I use the platform?"
+        workbook.close()
+        workbook_download = await client.get(
+            "/api/contact/inquiries/export", headers=headers_a
+        )
+        assert workbook_download.status_code == 200
+        assert workbook_download.content.startswith(b"PK")
+
         # 3. Public registration of a second org must be blocked; Root Admin provisions Org B
         blocked_reg = await client.post(
             "/api/auth/register",
@@ -104,6 +160,7 @@ async def test_full_api_workflow_and_tenant_isolation(setup_db) -> None:
         assert login_b.status_code == 200
         token_b = login_b.json()["access_token"]
         headers_b = {"Authorization": f"Bearer {token_b}"}
+        assert (await client.get("/api/contact/inquiries", headers=headers_b)).status_code == 403
 
         # 4. Create a business without website in Org A (plus test blank optional fields & optional social_links)
         biz_res = await client.post(
@@ -386,3 +443,37 @@ async def test_full_api_workflow_and_tenant_isolation(setup_db) -> None:
         )
         assert del_biz.status_code == 200
         assert del_biz.json()["deleted_count"] == 1
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_public_contact_form_stores_only_valid_acknowledged_inquiries(setup_db) -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        payload = {
+            "name": "  Asha Rao  ",
+            "email": "ASHA@example.com",
+            "phone": "  ",
+            "organization": "  Studio One  ",
+            "topic": "Product question",
+            "message": "I would like to know more about website audits.",
+            "privacy_notice_acknowledged": True,
+        }
+        response = await client.post("/api/contact", json=payload)
+        assert response.status_code == 201
+        assert "received" in response.json()["message"].lower()
+
+        invalid = await client.post(
+            "/api/contact",
+            json={**payload, "email": "not-an-email", "privacy_notice_acknowledged": False},
+        )
+        assert invalid.status_code == 422
+
+    async with _e2e_session_local() as session:
+        inquiry = (
+            await session.execute(
+                select(ContactInquiry).where(ContactInquiry.email == "asha@example.com")
+            )
+        ).scalar_one()
+        assert inquiry.name == "Asha Rao"
+        assert inquiry.phone is None
+        assert inquiry.organization == "Studio One"
