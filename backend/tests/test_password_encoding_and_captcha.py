@@ -18,6 +18,21 @@ from app.main import app
 _TMP_DB = Path(tempfile.gettempdir()) / "bizscope_test_pwd_captcha.db"
 
 
+def _create_test_captcha_payload() -> dict[str, str]:
+    captured_codes: list[str] = []
+
+    def _capture_render(code: str) -> str:
+        captured_codes.append(code)
+        return "data:image/svg+xml;base64,PHN2Zy8+"
+
+    with patch("app.core.captcha._render_svg_data_url", side_effect=_capture_render):
+        challenge = create_captcha_challenge()
+    return {
+        "captcha_id": challenge["captcha_id"],
+        "captcha_answer": captured_codes[0],
+    }
+
+
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def pwd_captcha_client():
     if _TMP_DB.exists():
@@ -68,7 +83,18 @@ async def test_password_strength_change_and_captcha_enforcement(
 ) -> None:
     client = pwd_captcha_client
 
-    # 1. Weak password rejected on initial registration
+    missing_captcha_reg = await client.post(
+        "/api/auth/register",
+        json={
+            "email": "root.sec@agency.example.com",
+            "full_name": "Root Security",
+            "password": "StrongPassword123!",
+            "organization_name": "Secure Org",
+        },
+    )
+    assert missing_captcha_reg.status_code == 400
+
+    # 1. Weak password rejected when a valid CAPTCHA is supplied
     weak_reg = await client.post(
         "/api/auth/register",
         json={
@@ -76,11 +102,12 @@ async def test_password_strength_change_and_captcha_enforcement(
             "full_name": "Root Security",
             "password": "weakpassword",
             "organization_name": "Secure Org",
+            **_create_test_captcha_payload(),
         },
     )
     assert weak_reg.status_code == 400
 
-    # 2. Valid strong password succeeds and stores enc: hash in SQLite
+    # 2. Valid strong password and CAPTCHA succeed and store enc: hash in SQLite
     reg = await client.post(
         "/api/auth/register",
         json={
@@ -88,6 +115,7 @@ async def test_password_strength_change_and_captcha_enforcement(
             "full_name": "Root Security",
             "password": "StrongPassword123!",
             "organization_name": "Secure Org",
+            **_create_test_captcha_payload(),
         },
     )
     assert reg.status_code == 201
@@ -124,11 +152,11 @@ async def test_password_strength_change_and_captcha_enforcement(
     )
     assert ok_chg.status_code == 200
 
-    # 4. Root Admin enables CAPTCHA requirement
-    cap_off = await client.get("/api/auth/captcha")
-    assert cap_off.status_code == 200
-    assert cap_off.json()["required"] is False
-    assert cap_off.json()["image_data_url"].startswith("data:image/svg+xml;base64,")
+    # 4. CAPTCHA is required by default
+    default_cap = await client.get("/api/auth/captcha")
+    assert default_cap.status_code == 200
+    assert default_cap.json()["required"] is True
+    assert default_cap.json()["image_data_url"].startswith("data:image/svg+xml;base64,")
 
     toggle = await client.put(
         "/api/admin/security-settings",
