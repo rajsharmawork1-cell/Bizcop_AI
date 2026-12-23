@@ -240,7 +240,7 @@ class PlatformSecuritySetting(Base, TimestampMixin):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     require_root_mfa: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     require_login_captcha: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default="0", nullable=False
+        Boolean, default=True, server_default="1", nullable=False
     )
     emergency_lockdown: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="0", nullable=False

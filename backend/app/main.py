@@ -115,7 +115,7 @@ def _ensure_business_monitoring_columns_sync(sync_conn: Any) -> None:
             sync_conn.execute(
                 text(
                     "ALTER TABLE platform_security_settings "
-                    "ADD COLUMN require_login_captcha BOOLEAN NOT NULL DEFAULT 0"
+                    "ADD COLUMN require_login_captcha BOOLEAN NOT NULL DEFAULT 1"
                 )
             )
 
@@ -218,7 +218,7 @@ def _ensure_business_monitoring_columns_sync(sync_conn: Any) -> None:
         sync_conn.execute(
             text(
                 "ALTER TABLE platform_security_settings "
-                "ADD COLUMN IF NOT EXISTS require_login_captcha BOOLEAN NOT NULL DEFAULT FALSE"
+                "ADD COLUMN IF NOT EXISTS require_login_captcha BOOLEAN NOT NULL DEFAULT TRUE"
             )
         )
 

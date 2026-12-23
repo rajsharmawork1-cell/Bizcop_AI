@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,26 +16,38 @@ interface CaptchaState {
   answer: string;
   enabledOptional: boolean;
   loading: boolean;
+  error: string;
 }
 
 function useCaptchaChallenge() {
   const [state, setState] = useState<CaptchaState>({
-    required: false,
+    required: true,
     captchaId: "",
     imageDataUrl: "",
     answer: "",
     enabledOptional: true,
     loading: true,
+    error: "",
   });
 
-  const refreshCaptcha = async () => {
-    setState((prev) => ({ ...prev, loading: true, answer: "" }));
+  const refreshCaptcha = useCallback(async () => {
+    setState((prev) => ({
+      ...prev,
+      captchaId: "",
+      imageDataUrl: "",
+      answer: "",
+      loading: true,
+      error: "",
+    }));
     try {
       const res = await api.get<{
         required: boolean;
         captcha_id: string;
         image_data_url: string;
       }>("/auth/captcha");
+      if (!res.data.captcha_id || !res.data.image_data_url) {
+        throw new Error("CAPTCHA response did not contain a challenge.");
+      }
       setState((prev) => ({
         ...prev,
         required: Boolean(res.data.required),
@@ -44,19 +56,27 @@ function useCaptchaChallenge() {
         loading: false,
       }));
     } catch {
-      setState((prev) => ({ ...prev, loading: false }));
+      setState((prev) => ({
+        ...prev,
+        loading: false,
+        error: "Could not load CAPTCHA. Check your connection and refresh to retry.",
+      }));
     }
-  };
+  }, []);
 
   useEffect(() => {
     void refreshCaptcha();
-  }, []);
+  }, [refreshCaptcha]);
 
   const isActive = state.required || state.enabledOptional;
+  const canSubmit =
+    !isActive ||
+    (!state.loading && Boolean(state.captchaId) && Boolean(state.imageDataUrl));
 
   return {
     state,
     isActive,
+    canSubmit,
     setAnswer: (answer: string) => setState((prev) => ({ ...prev, answer })),
     setEnabledOptional: (enabledOptional: boolean) =>
       setState((prev) => ({ ...prev, enabledOptional })),
@@ -115,15 +135,19 @@ function CaptchaWidget({
               Refresh
             </button>
           </div>
-          <input
-            type="text"
-            required={isActive}
-            autoComplete="off"
-            value={state.answer}
-            onChange={(e) => setAnswer(e.target.value.toUpperCase())}
-            placeholder="Enter the 6-character code above"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm uppercase tracking-widest focus:border-blue-500 focus:outline-none"
-          />
+          {state.error ? (
+            <p role="alert" className="text-xs text-rose-600">{state.error}</p>
+          ) : state.imageDataUrl ? (
+            <input
+              type="text"
+              required={isActive}
+              autoComplete="off"
+              value={state.answer}
+              onChange={(e) => setAnswer(e.target.value.toUpperCase())}
+              placeholder="Enter the 6-character code above"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm uppercase tracking-widest focus:border-blue-500 focus:outline-none"
+            />
+          ) : null}
         </div>
       )}
     </div>
@@ -168,6 +192,7 @@ export function LoginPage() {
   } = useForm<z.infer<typeof loginSchema>>({ resolver: zodResolver(loginSchema) });
 
   const onSubmit = async (values: z.infer<typeof loginSchema>) => {
+    if (!captcha.canSubmit) return;
     setSubmitting(true);
     try {
       await login(
@@ -280,7 +305,7 @@ export function LoginPage() {
             )}
           </div>
           <CaptchaWidget captcha={captcha} />
-          <Button type="submit" loading={submitting} className="w-full">
+          <Button type="submit" loading={submitting} disabled={!captcha.canSubmit} className="w-full">
             Sign In
           </Button>
         </form>
@@ -326,6 +351,7 @@ export function RegisterPage() {
   } = useForm<z.infer<typeof registerSchema>>({ resolver: zodResolver(registerSchema) });
 
   const onSubmit = async (values: z.infer<typeof registerSchema>) => {
+    if (!captcha.canSubmit) return;
     setSubmitting(true);
     try {
       await registerUser({
@@ -425,7 +451,7 @@ export function RegisterPage() {
             {errors.password && <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>}
           </div>
           <CaptchaWidget captcha={captcha} />
-          <Button type="submit" loading={submitting} className="w-full">
+          <Button type="submit" loading={submitting} disabled={!captcha.canSubmit} className="w-full">
             Create Account
           </Button>
         </form>
@@ -452,6 +478,7 @@ export function ForgotPasswordPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!captcha.canSubmit) return;
     setSubmitting(true);
     try {
       await api.post("/auth/forgot-password", {
@@ -494,7 +521,7 @@ export function ForgotPasswordPage() {
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
             />
             <CaptchaWidget captcha={captcha} />
-            <Button type="submit" loading={submitting} className="w-full">
+            <Button type="submit" loading={submitting} disabled={!captcha.canSubmit} className="w-full">
               Request Reset
             </Button>
           </form>
