@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
+from app.db.urls import to_async_database_url
 
 settings = get_settings()
 _IS_SQLITE = settings.DATABASE_URL.startswith("sqlite")
@@ -126,7 +127,7 @@ if _IS_SQLITE:
 
 else:
     engine = create_async_engine(
-        settings.DATABASE_URL,
+        to_async_database_url(settings.DATABASE_URL),
         echo=False,
         future=True,
     )
