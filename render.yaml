@@ -2,11 +2,15 @@ services:
   - type: web
     name: bizscope-ai-backend
     runtime: python
+    region: oregon
+    plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt && alembic upgrade head
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.16
       - key: APP_ENV
         value: production
       - key: DEBUG
@@ -16,6 +20,18 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: bizscope-ai-test-db
+          property: connectionString
       - key: CORS_ORIGINS
-        sync: false
+        value: https://bizcop-ai.netlify.app
+      - key: FRONTEND_URL
+        value: https://bizcop-ai.netlify.app
+
+databases:
+  - name: bizscope-ai-test-db
+    databaseName: bizscope
+    user: bizscope
+    plan: free
+    region: oregon
+    ipAllowList: []

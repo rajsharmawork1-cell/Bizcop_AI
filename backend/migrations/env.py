@@ -3,9 +3,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+import app.models  # noqa: F401
 from app.core.config import get_settings
 from app.db.base import Base
-import app.models  # noqa: F401
+from app.db.urls import to_sync_database_url
 
 config = context.config
 
@@ -16,12 +17,7 @@ target_metadata = Base.metadata
 
 
 def get_sync_database_url() -> str:
-    url = get_settings().DATABASE_URL
-    if url.startswith("sqlite+aiosqlite:///"):
-        return url.replace("sqlite+aiosqlite:///", "sqlite:///")
-    if url.startswith("postgresql+asyncpg://"):
-        return url.replace("postgresql+asyncpg://", "postgresql+psycopg2://")
-    return url
+    return to_sync_database_url(get_settings().DATABASE_URL)
 
 
 def run_migrations_offline() -> None:
