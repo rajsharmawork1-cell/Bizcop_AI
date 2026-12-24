@@ -93,7 +93,7 @@ def _category(text: str) -> Optional[str]:
 def _dedupe_key(title: str, company: str, location: Optional[str]) -> str:
     def norm(value: Optional[str]) -> str:
         return re.sub(r"[^a-z0-9]+", " ", (value or "").lower()).strip()
-    raw = f"{norm(title)}|{norm(company)}|{norm(location)}"
+    raw = f"{norm(title)}|{norm(company)}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
@@ -276,8 +276,6 @@ def _normalize_provider_rows(
         company = str(row.get("company") or "")
         location = "Remote / Worldwide"
         combined = f"{title} {row.get('description') or ''}"
-        if not any(term in combined.lower() for term in TARGET_TERMS):
-            continue
         key = _dedupe_key(title, company, location)
         if key in seen:
             continue
@@ -300,8 +298,6 @@ def _normalize_provider_rows(
         company = str(row.get("company_name") or "")
         location = str(row.get("location") or "Remote")
         combined = f"{title} {row.get('description') or ''}"
-        if not any(term in combined.lower() for term in TARGET_TERMS):
-            continue
         key = _dedupe_key(title, company, location)
         if key in seen:
             continue
@@ -326,8 +322,6 @@ def _normalize_provider_rows(
         company = str(row.get("companyName") or "")
         location = ", ".join(row.get("locationRestrictions") or []) or "Remote"
         combined = f"{title} {row.get('description') or ''}"
-        if not any(term in combined.lower() for term in TARGET_TERMS):
-            continue
         key = _dedupe_key(title, company, location)
         if key in seen:
             continue
@@ -347,8 +341,10 @@ def _normalize_provider_rows(
         company = str(row.get("company") or "")
         location = str(row.get("location") or "Remote")
         combined = f"{title} {row.get('description') or ''}"
-        if not any(term in combined.lower() for term in TARGET_TERMS):
-            continue
+        if row["source"] in ("Greenhouse", "Lever"):
+            remote_markers = ("remote", "work from home", "distributed", "anywhere")
+            if not any(marker in combined.lower() or marker in location.lower() for marker in remote_markers):
+                continue
         key = _dedupe_key(title, company, location)
         if key in seen:
             continue

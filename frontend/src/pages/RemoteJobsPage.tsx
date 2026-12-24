@@ -39,7 +39,6 @@ export function RemoteJobsPage() {
           keyword: keyword || undefined,
           country: country || undefined,
           employment_type: employmentType || undefined,
-          work_mode: "remote",
           limit: 100,
         },
       });
@@ -65,7 +64,7 @@ export function RemoteJobsPage() {
   };
 
   useEffect(() => {
-    void loadJobs();
+    void refreshJobs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
