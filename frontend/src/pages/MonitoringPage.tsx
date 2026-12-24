@@ -7,6 +7,7 @@ import { EmployeeLeadMonitoringCard } from "@/components/EmployeeLeadMonitoringC
 import { useToast } from "@/hooks/useToast";
 import type { BusinessSummary, PaginatedBusinesses } from "@/types/api";
 import { BackButton } from "@/components/BackButton";
+import { formatPhoneForCountry } from "@/utils/contact";
 import {
   Badge,
   Button,
@@ -384,7 +385,7 @@ export function MonitoringPage() {
                         {b.city ? ` • ${b.city}` : ""}
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                        {b.primary_phone || b.primary_email || "No phone/email"}
+                        {formatPhoneForCountry(b.primary_phone, b.country) || b.primary_email || "No phone/email"}
                       </div>
                       {b.website_url && (
                         <div className="text-[11px] text-blue-600 truncate mt-0.5">

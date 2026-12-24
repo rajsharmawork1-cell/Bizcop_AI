@@ -331,7 +331,17 @@ async def seed_demo() -> None:
                 has_identity_conflict=False,
                 has_missing_contact=(not biz.primary_email),
             )
-            db.add(BusinessScore(business_id=biz.id, audit_id=audit.id, **scores))
+            db.add(
+                BusinessScore(
+                    business_id=biz.id,
+                    audit_id=audit.id,
+                    technical_health_score=scores["technical_health_score"],
+                    opportunity_score=scores["opportunity_score"],
+                    confidence_score=scores["confidence_score"],
+                    technical_breakdown=scores["technical_breakdown"],
+                    opportunity_signals=scores["opportunity_signals"],
+                )
+            )
 
             for r in build_remediation_items(biz.id, cls, findings_dicts):
                 db.add(Recommendation(**r))

@@ -18,6 +18,7 @@ import { api, getErrorMessage } from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
 import type { BusinessDetail } from "@/types/api";
+import { buildWhatsAppUrl, formatPhoneForCountry } from "@/utils/contact";
 import { BackButton } from "@/components/BackButton";
 import { ClientReachedModal } from "@/components/ClientReachedModal";
 import { EmailClientModal } from "@/components/EmailClientModal";
@@ -482,7 +483,20 @@ export function BusinessDetailPage() {
               Open Google Maps Profile <ExternalLink className="h-3 w-3" />
             </a>
           </div>
-          <div><span className="text-slate-500">Phone:</span> {business.primary_phone || "Not recorded"}</div>
+          <div>
+            <span className="text-slate-500">Phone:</span>{" "}
+            {formatPhoneForCountry(business.primary_phone, business.country) || "Not recorded"}
+            {buildWhatsAppUrl(business.primary_phone) && (
+              <a
+                href={buildWhatsAppUrl(business.primary_phone) || undefined}
+                target="_blank"
+                rel="noreferrer"
+                className="ml-2 text-xs font-semibold text-emerald-600 hover:underline"
+              >
+                WhatsApp
+              </a>
+            )}
+          </div>
           <div><span className="text-slate-500">Email:</span> {business.primary_email || "Not recorded"}</div>
           <div><span className="text-slate-500">GBP Status:</span> <Badge tone={business.business_status === "OPERATIONAL" ? "success" : "warning"}>{business.business_status}</Badge></div>
           <div>

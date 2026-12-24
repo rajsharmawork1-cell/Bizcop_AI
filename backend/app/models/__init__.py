@@ -64,6 +64,7 @@ from app.models.lead_crm import (
     LeadOwnershipHistory,
     LeadStatusHistory,
 )
+from app.models.remote_job import RemoteJob
 from app.models.security_monitoring import (
     ActiveSession,
     ApiHealthLog,
@@ -132,4 +133,5 @@ __all__ = [
     "BusinessInteraction",
     "ClientFollowup",
     "LeadStatusHistory",
+    "RemoteJob",
 ]

@@ -233,7 +233,7 @@ export function OverviewPage() {
             <Card className="p-5">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-sm font-semibold text-slate-900">Top Opportunity Leads</h2>
-                <Link to="/leads" className="text-xs font-medium text-blue-600 hover:underline">
+                <Link to="/businesses" className="text-xs font-medium text-blue-600 hover:underline">
                   View all
                 </Link>
               </div>

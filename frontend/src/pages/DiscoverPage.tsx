@@ -11,6 +11,7 @@ import type {
 } from "@/types/api";
 import { BackButton } from "@/components/BackButton";
 import { Badge, Button, Card, ScorePill, classificationTone } from "@/components/ui";
+import { COUNTRY_PHONE_OPTIONS, formatPhoneForCountry } from "@/utils/contact";
 
 export function DiscoverPage() {
   const { notify } = useToast();
@@ -322,7 +323,7 @@ export function DiscoverPage() {
         city: manualCity.trim() || undefined,
         state: manualState.trim() || undefined,
         country: manualCountry.trim() || undefined,
-        primary_phone: manualPhone.trim() || undefined,
+        primary_phone: formatPhoneForCountry(manualPhone.trim(), manualCountry) || undefined,
         primary_email: manualEmail.trim() || undefined,
         website_url: manualWebsite.trim() || undefined,
         social_links: Object.keys(socialPayload).length > 0 ? socialPayload : undefined,
@@ -466,7 +467,9 @@ export function DiscoverPage() {
                         {[item.address, item.city, item.country].filter(Boolean).join(", ") || "Address not listed"}
                       </p>
                       <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                        {item.primary_phone && <span>Tel: {item.primary_phone}</span>}
+                        {item.primary_phone && (
+                          <span>Tel: {formatPhoneForCountry(item.primary_phone, item.country)}</span>
+                        )}
                         <span>
                           Website:{" "}
                           {item.website_url ? (
@@ -880,14 +883,19 @@ export function DiscoverPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">Country</label>
-              <input
+              <select
                 name="manual_business_country"
-                autoComplete="off"
-                placeholder="Country"
                 value={manualCountry}
                 onChange={(e) => setManualCountry(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+              >
+                <option value="">Select country</option>
+                {COUNTRY_PHONE_OPTIONS.map((option) => (
+                  <option key={option.name} value={option.name}>
+                    {option.flag} {option.name} ({option.dialCode})
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-slate-600 mb-1">Address</label>

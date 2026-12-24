@@ -22,6 +22,7 @@ const ApiManagementPage = lazy(() => import("@/pages/ApiManagementPage").then((m
 const SocialAuditPage = lazy(() => import("@/pages/SocialAuditPage").then((m) => ({ default: m.SocialAuditPage })));
 const MonitoringPage = lazy(() => import("@/pages/MonitoringPage").then((m) => ({ default: m.MonitoringPage })));
 const ContactInquiriesPage = lazy(() => import("@/pages/ContactInquiriesPage").then((m) => ({ default: m.ContactInquiriesPage })));
+const RemoteJobsPage = lazy(() => import("@/pages/RemoteJobsPage").then((m) => ({ default: m.RemoteJobsPage })));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -86,16 +87,7 @@ export function App() {
                 }
               />
               <Route path="/audits" element={<Navigate to="/audit" replace />} />
-              <Route
-                path="/security"
-                element={
-                  <BusinessesPage
-                    title="Security Analysis"
-                    subtitle="Focus on HTTP-only, unreachable, or TLS certificate review candidates"
-                    defaultClassification="HTTP Only"
-                  />
-                }
-              />
+              <Route path="/security" element={<Navigate to="/admin/security" replace />} />
               <Route
                 path="/seo"
                 element={
@@ -106,29 +98,12 @@ export function App() {
                   />
                 }
               />
-              <Route
-                path="/ai"
-                element={
-                  <BusinessesPage
-                    title="AI Intelligence"
-                    subtitle="Open any business profile to generate grounded intelligence summaries and follow-up drafts"
-                  />
-                }
-              />
-              <Route
-                path="/leads"
-                element={
-                  <BusinessesPage
-                    title="Opportunity Leads"
-                    subtitle="Businesses ranked by explainable digital improvement opportunity signals"
-                    defaultSort="opportunity_score"
-                    minOpportunity={30}
-                  />
-                }
-              />
+              <Route path="/ai" element={<Navigate to="/businesses" replace />} />
+              <Route path="/leads" element={<Navigate to="/businesses" replace />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/social" element={<SocialAuditPage />} />
               <Route path="/social/:businessId" element={<SocialAuditPage />} />
+              <Route path="/remote-client" element={<RemoteJobsPage />} />
               <Route path="/monitoring" element={<MonitoringPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/employees" element={<AdminPage />} />

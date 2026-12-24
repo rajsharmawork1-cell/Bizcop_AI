@@ -4,7 +4,7 @@ from typing import Any, Awaitable, Callable, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.discovery.normalizer import normalize_url_and_domain
+from app.discovery.normalizer import format_phone_for_country, normalize_url_and_domain
 from app.intelligence.authenticity import evaluate_listing_authenticity
 from app.intelligence.identity_engine import compare_business_identity
 from app.intelligence.remediation_engine import build_remediation_items
@@ -274,7 +274,10 @@ async def run_full_business_audit(
                 if not business.primary_email and seo_data.get("extracted_emails"):
                     business.primary_email = seo_data["extracted_emails"][0]
                 if not business.primary_phone and seo_data.get("extracted_phones"):
-                    business.primary_phone = seo_data["extracted_phones"][0]
+                    business.primary_phone = format_phone_for_country(
+                        seo_data["extracted_phones"][0],
+                        business.country,
+                    )
 
                 for em in seo_data.get("extracted_emails") or []:
                     db.add(
@@ -292,7 +295,7 @@ async def run_full_business_audit(
                         BusinessContact(
                             business_id=business.id,
                             contact_type="phone",
-                            value=ph,
+                            value=format_phone_for_country(ph, business.country),
                             source_name="Website HTML Extraction",
                             source_url=fetch.final_url,
                             is_verified=False,

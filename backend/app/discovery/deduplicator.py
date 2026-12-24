@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.discovery.normalizer import (
+    format_phone_for_country,
     normalize_address,
     normalize_business_name,
     normalize_phone,
@@ -126,6 +127,11 @@ async def upsert_discovered_business(
     Never overwrites verified fields with unverified data.
     Returns (business, created_new).
     """
+    record = dict(record)
+    record["primary_phone"] = format_phone_for_country(
+        record.get("primary_phone"),
+        record.get("country"),
+    ) or None
     name = (record.get("name") or "").strip()
     norm_name = normalize_business_name(name)
     clean_url, norm_domain = normalize_url_and_domain(record.get("website_url"))

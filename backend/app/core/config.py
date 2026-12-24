@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     YOUTUBE_API_KEY: str = ""
     GOOGLE_CSE_API_KEY: str = ""
     GOOGLE_CSE_CX: str = ""
+    JOBICY_API_KEY: str = ""
+    USAJOBS_API_KEY: str = ""
+    USAJOBS_HOST_HEADER: str = ""
+    REED_PUBLIC_KEY: str = ""
     META_AD_LIBRARY_ACCESS_TOKEN: str = ""
     PAGESPEED_API_KEY: str = ""
 

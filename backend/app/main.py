@@ -16,6 +16,7 @@ from app.api import (
     dashboard,
     discovery,
     leads,
+    remote_jobs,
     reports,
     security_center,
     social,
@@ -324,6 +325,7 @@ def create_app() -> FastAPI:
     app.include_router(staff.router, prefix=prefix)
     app.include_router(security_center.router, prefix=prefix)
     app.include_router(leads.router, prefix=prefix)
+    app.include_router(remote_jobs.router, prefix=prefix)
 
     @app.get(f"{prefix}/health", tags=["Health"])
     async def health_check() -> dict[str, Any]:

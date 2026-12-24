@@ -16,6 +16,7 @@ import {
   ScorePill,
   classificationTone,
 } from "@/components/ui";
+import { formatPhoneForCountry } from "@/utils/contact";
 
 interface BusinessesViewProps {
   title: string;
@@ -530,7 +531,9 @@ export function BusinessesPage({
                       </p>
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600 max-w-[190px]">
-                      <div className="font-medium text-slate-800">{b.primary_phone || "No phone"}</div>
+                      <div className="font-medium text-slate-800">
+                        {formatPhoneForCountry(b.primary_phone, b.country) || "No phone"}
+                      </div>
                       <div className="truncate text-slate-500">{b.primary_email || "No email"}</div>
                       <div className="text-[11px] text-slate-400 mt-0.5 truncate">
                         {[b.address, b.city, b.country].filter(Boolean).join(", ") || "—"}

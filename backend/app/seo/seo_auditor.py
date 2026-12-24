@@ -135,9 +135,50 @@ async def audit_seo_and_content(
         if 8 <= len(digits) <= 15:
             phones.add(match.strip())
 
-    # Bounded network checks: robots.txt, sitemap.xml, and up to (MAX_PAGES - 1) internal links
+    # Fetch same-domain contact/about/service pages to recover details missing from the homepage.
     settings = get_settings()
     max_extra = max(1, settings.SCANNER_MAX_PAGES_PER_SITE - 1)
+    for link in internal_links[:max_extra]:
+        if not any(
+            marker in urlparse(link).path.lower()
+            for marker in ("contact", "about", "team", "service", "location")
+        ):
+            continue
+        try:
+            validate_url_for_scan(link)
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(connect=3.0, read=5.0, write=3.0, pool=3.0),
+                headers={"User-Agent": settings.SCANNER_USER_AGENT},
+                follow_redirects=True,
+            ) as page_client:
+                page_response = await page_client.get(link)
+            if page_response.status_code >= 400:
+                continue
+            page_soup = BeautifulSoup(page_response.text, "lxml")
+            page_visible_text = page_soup.get_text(" ", strip=True)
+            emails.update(_EMAIL_RE.findall(page_visible_text))
+            for mailto in page_soup.find_all("a", href=True):
+                href = (mailto.get("href") or "").strip()
+                abs_href = urljoin(link, href)
+                abs_host = (urlparse(abs_href).hostname or "").lower()
+                if any(sd in abs_host for sd in _SOCIAL_DOMAINS):
+                    social_links.add(abs_href)
+                if href.lower().startswith("mailto:"):
+                    addr = href[7:].split("?")[0].strip()
+                    if _EMAIL_RE.fullmatch(addr):
+                        emails.add(addr)
+                elif href.lower().startswith("tel:"):
+                    tel = href[4:].strip()
+                    if len(re.sub(r"\D", "", tel)) >= 7:
+                        phones.add(tel)
+            for match in _PHONE_RE.findall(page_visible_text[:8000]):
+                digits = re.sub(r"\D", "", match)
+                if 8 <= len(digits) <= 15:
+                    phones.add(match.strip())
+        except (SSRFBlockedError, httpx.HTTPError):
+            continue
+
+    # Bounded network checks: robots.txt, sitemap.xml, and up to (MAX_PAGES - 1) internal links
     broken_links: list[str] = []
 
     async with httpx.AsyncClient(
