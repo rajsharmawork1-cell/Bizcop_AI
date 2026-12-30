@@ -1,3 +1,4 @@
+import asyncio
 from typing import Any, Optional
 from urllib.parse import quote_plus
 
@@ -11,7 +12,7 @@ from app.core.deps import CurrentContext, get_current_context, require_roles
 from app.core.profile_crypto import decode_value
 from app.core.rate_limit import discovery_rate_limiter
 from app.core.roles import EDITOR_ROLES, MANAGER_AND_ABOVE
-from app.db.session import get_db
+from app.db.session import AsyncSessionLocal, get_db
 from app.discovery.deduplicator import upsert_discovered_business
 from app.discovery.importer import CSV_TEMPLATE_CONTENT, parse_import_file
 from app.discovery.normalizer import normalize_business_name
@@ -20,11 +21,6 @@ from app.discovery.provider import get_discovery_provider
 from app.intelligence.identity_engine import compare_business_identity
 from app.intelligence.master_summary import build_master_fields
 from app.intelligence.social_averages import load_business_social_and_combined_summary
-from app.services.lead_crm import (
-    detect_duplicate_business,
-    ensure_lead_ownership,
-    get_visible_user_ids,
-)
 from app.models.audit import (
     AIReport,
     AuditHistory,
@@ -57,9 +53,39 @@ from app.schemas.business import (
 from app.seo.lighthouse_runner import is_lighthouse_cli_available
 from app.services.activity import log_activity, record_usage
 from app.services.audit_runner import run_full_business_audit
+from app.services.lead_crm import (
+    detect_duplicate_business,
+    ensure_lead_ownership,
+    get_visible_user_ids,
+)
 from app.social.profile_manager import upsert_social_profiles_for_business
 
 router = APIRouter(tags=["Business Discovery & Records"])
+
+
+async def _audit_discovered_businesses(
+    organization_id: str,
+    business_ids: list[str],
+) -> None:
+    async with AsyncSessionLocal() as audit_db:
+        for business_id in business_ids:
+            try:
+                biz = (
+                    await audit_db.execute(
+                        select(Business).where(
+                            Business.id == business_id,
+                            Business.organization_id == organization_id,
+                        )
+                    )
+                ).scalar_one_or_none()
+                if biz is not None:
+                    await run_full_business_audit(
+                        audit_db,
+                        business=biz,
+                        organization_id=organization_id,
+                    )
+            except Exception:
+                await audit_db.rollback()
 
 
 def _resolve_google_maps_url(biz: Business, sources: list[BusinessSource]) -> str:
@@ -481,11 +507,12 @@ async def discovery_search(
     await db.commit()
 
     if payload.auto_audit and stored:
-        for b in stored[:8]:
-            try:
-                await run_full_business_audit(db, business=b, organization_id=ctx.organization.id)
-            except Exception:
-                pass
+        asyncio.create_task(
+            _audit_discovered_businesses(
+                ctx.organization.id,
+                [business.id for business in stored[:8]],
+            )
+        )
 
     warnings = []
     if provider_res.get("warning") and len(stored) == 0:

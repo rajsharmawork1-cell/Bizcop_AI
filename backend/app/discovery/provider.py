@@ -309,9 +309,9 @@ class HybridDiscoveryProvider(BaseDiscoveryProvider):
         attributions = [gp_res.get("attribution") or GOOGLE_PLACES_ATTRIBUTION]
         warnings = [gp_res["warning"]] if gp_res.get("warning") else []
 
-        # Only call secondary OSM source when Google Places yielded fewer than requested limit
-        limit = int(kwargs.get("limit") or 20)
-        if len(records) < limit:
+        # Google Places is authoritative for Google Maps-style searches. OSM is only
+        # a fallback when Google returns no records, avoiding duplicate slow portal calls.
+        if not records:
             osm_res = await self._osm.search(**kwargs)
             osm_records = list(osm_res.get("records") or [])
             if osm_records:
@@ -339,7 +339,7 @@ class HybridDiscoveryProvider(BaseDiscoveryProvider):
         gp_res = await self._gplaces.lookup(query=query, limit=limit, exclude_closed=exclude_closed)
         records = list(gp_res.get("records") or [])
         warning = gp_res.get("warning")
-        if len(records) < limit:
+        if not records:
             osm_res = await self._osm.lookup(query=query, limit=limit, exclude_closed=exclude_closed)
             records.extend(list(osm_res.get("records") or []))
             warning = warning or osm_res.get("warning")

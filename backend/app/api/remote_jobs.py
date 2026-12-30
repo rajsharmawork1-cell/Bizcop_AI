@@ -185,6 +185,101 @@ async def _fetch_remotive() -> list[dict[str, Any]]:
     return results
 
 
+async def _fetch_usajobs() -> list[dict[str, Any]]:
+    settings = get_settings()
+    api_key = (settings.USAJOBS_API_KEY or "").strip()
+    host_header = (settings.USAJOBS_HOST_HEADER or "data.usajobs.gov").strip()
+    if not api_key:
+        return []
+
+    results: list[dict[str, Any]] = []
+    headers = {
+        "Authorization-Key": api_key,
+        "Host": host_header,
+        "User-Agent": settings.SCANNER_USER_AGENT,
+    }
+    async with httpx.AsyncClient(timeout=20) as client:
+        response = await client.get(
+            "https://data.usajobs.gov/api/search",
+            params={"Keyword": "remote", "ResultsPerPage": 100},
+            headers=headers,
+        )
+        response.raise_for_status()
+        for item in (response.json().get("SearchResult") or {}).get("SearchResultItems", []):
+            descriptor = item.get("MatchedObjectDescriptor") or {}
+            position = descriptor.get("PositionTitle") or ""
+            organization = descriptor.get("OrganizationName") or ""
+            locations = descriptor.get("PositionLocation") or []
+            location = ", ".join(
+                str(location.get("LocationName") or "")
+                for location in locations
+                if location.get("LocationName")
+            ) or "United States"
+            posted = descriptor.get("PublicationStartDate")
+            try:
+                posted_at = datetime.fromisoformat(str(posted).replace("Z", "+00:00"))
+            except Exception:
+                posted_at = datetime.now(timezone.utc)
+            if posted_at.tzinfo is None:
+                posted_at = posted_at.replace(tzinfo=timezone.utc)
+            results.append(
+                {
+                    "title": position,
+                    "company": organization,
+                    "location": location,
+                    "description": descriptor.get("UserArea", {}).get("Details", {}).get("JobSummary"),
+                    "url": descriptor.get("PositionURI") or "",
+                    "source": "USAJOBS",
+                    "external_id": str(descriptor.get("PositionID") or item.get("MatchedObjectId") or ""),
+                    "employment_type": descriptor.get("PositionSchedule", [{}])[0].get("Name", "Full-time"),
+                    "salary_text": descriptor.get("PositionRemuneration", [{}])[0].get("Description"),
+                    "tags": [str(tag) for tag in descriptor.get("JobCategory", [])][:12],
+                    "posted_at": posted_at,
+                }
+            )
+    return results
+
+
+async def _fetch_reed() -> list[dict[str, Any]]:
+    settings = get_settings()
+    public_key = (settings.REED_PUBLIC_KEY or "").strip()
+    if not public_key:
+        return []
+
+    results: list[dict[str, Any]] = []
+    async with httpx.AsyncClient(timeout=20) as client:
+        response = await client.get(
+            "https://www.reed.co.uk/api/1.0/search",
+            params={"keywords": "remote", "results_to_take": 100},
+            auth=(public_key, ""),
+        )
+        response.raise_for_status()
+        for item in response.json().get("results", []):
+            posted = item.get("date")
+            try:
+                posted_at = datetime.fromisoformat(str(posted).replace("Z", "+00:00"))
+            except Exception:
+                posted_at = datetime.now(timezone.utc)
+            if posted_at.tzinfo is None:
+                posted_at = posted_at.replace(tzinfo=timezone.utc)
+            results.append(
+                {
+                    "title": item.get("jobTitle") or "",
+                    "company": item.get("employerName") or "",
+                    "location": item.get("locationName") or "United Kingdom",
+                    "description": item.get("jobDescription"),
+                    "url": item.get("jobUrl") or "",
+                    "source": "Reed",
+                    "external_id": str(item.get("jobId") or ""),
+                    "employment_type": item.get("contractType") or "Full-time",
+                    "salary_text": item.get("salary"),
+                    "tags": [],
+                    "posted_at": posted_at,
+                }
+            )
+    return results
+
+
 async def _fetch_greenhouse() -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
     boards = ("stripe", "shopify", "github", "cloudflare", "gitlab", "coinbase", "databricks")
@@ -260,6 +355,8 @@ def _normalize_provider_rows(
     remotive: list[dict],
     greenhouse: list[dict],
     lever: list[dict],
+    usajobs: list[dict],
+    reed: list[dict],
 ) -> list[dict[str, Any]]:
     cutoff = datetime.now(timezone.utc) - timedelta(days=7)
     normalized: list[dict[str, Any]] = []
@@ -333,7 +430,7 @@ def _normalize_provider_rows(
                            "tags": list(row.get("categories") or [])[:12], "employment_type": row.get("employmentType") or _employment(combined),
                            "posted_at": posted})
 
-    for row in jobicy + remotive + greenhouse + lever:
+    for row in jobicy + remotive + greenhouse + lever + usajobs + reed:
         posted = row["posted_at"]
         if posted < cutoff:
             continue
@@ -414,6 +511,8 @@ async def refresh_remote_jobs(
         _fetch_remotive(),
         _fetch_greenhouse(),
         _fetch_lever(),
+        _fetch_usajobs(),
+        _fetch_reed(),
         return_exceptions=True,
     )
     remoteok = provider_results[0] if not isinstance(provider_results[0], Exception) else []
@@ -423,8 +522,18 @@ async def refresh_remote_jobs(
     remotive = provider_results[4] if not isinstance(provider_results[4], Exception) else []
     greenhouse = provider_results[5] if not isinstance(provider_results[5], Exception) else []
     lever = provider_results[6] if not isinstance(provider_results[6], Exception) else []
+    usajobs = provider_results[7] if not isinstance(provider_results[7], Exception) else []
+    reed = provider_results[8] if not isinstance(provider_results[8], Exception) else []
     normalized = _normalize_provider_rows(
-        remoteok, arbeitnow, himalayas, jobicy, remotive, greenhouse, lever
+        remoteok,
+        arbeitnow,
+        himalayas,
+        jobicy,
+        remotive,
+        greenhouse,
+        lever,
+        usajobs,
+        reed,
     )
     added = 0
     for item in normalized:
@@ -466,5 +575,6 @@ async def refresh_remote_jobs(
         "sources": [
             "Remote OK", "Arbeitnow", "Himalayas", "Jobicy", "Remotive",
             "Greenhouse company boards", "Lever company boards",
+            "USAJOBS", "Reed",
         ],
     }

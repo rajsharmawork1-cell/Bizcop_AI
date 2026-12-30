@@ -9,6 +9,10 @@ const API_FIELDS = [
   { key: "GOOGLE_CSE_CX", label: "Google Custom Search Engine ID (CX)" },
   { key: "META_AD_LIBRARY_ACCESS_TOKEN", label: "Meta Ad Library Access Token" },
   { key: "PAGESPEED_API_KEY", label: "Google PageSpeed Insights API Key" },
+  { key: "JOBICY_API_KEY", label: "Jobicy API Key" },
+  { key: "USAJOBS_API_KEY", label: "USAJOBS API Key" },
+  { key: "USAJOBS_HOST_HEADER", label: "USAJOBS Host Header" },
+  { key: "REED_PUBLIC_KEY", label: "Reed Public Key" },
 ] as const;
 
 export const AdminApiKeysCard: React.FC = () => {

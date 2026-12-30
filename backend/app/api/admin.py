@@ -2177,6 +2177,10 @@ class AdminApiKeysUpdate(BaseModel):
     GOOGLE_CSE_CX: Optional[str] = None
     META_AD_LIBRARY_ACCESS_TOKEN: Optional[str] = None
     PAGESPEED_API_KEY: Optional[str] = None
+    JOBICY_API_KEY: Optional[str] = None
+    USAJOBS_API_KEY: Optional[str] = None
+    USAJOBS_HOST_HEADER: Optional[str] = None
+    REED_PUBLIC_KEY: Optional[str] = None
 
 
 @router.get("/admin/api-keys")
@@ -2193,6 +2197,10 @@ async def get_admin_api_keys(
         "GOOGLE_CSE_CX",
         "META_AD_LIBRARY_ACCESS_TOKEN",
         "PAGESPEED_API_KEY",
+        "JOBICY_API_KEY",
+        "USAJOBS_API_KEY",
+        "USAJOBS_HOST_HEADER",
+        "REED_PUBLIC_KEY",
     ]
     return {
         "keys": {
@@ -2213,6 +2221,7 @@ async def update_admin_api_keys(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     from pathlib import Path
+
     from app.core.config import get_settings
 
     settings = get_settings()
