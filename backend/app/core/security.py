@@ -18,6 +18,8 @@ _SPECIAL_RE = re.compile(r"[^A-Za-z0-9\s]")
 def validate_password_strength(password: str, min_length: int = 8) -> None:
     """Enforce strong password complexity rules across registration, creation, and resets."""
     missing: list[str] = []
+    if len(password or "") > 128:
+        raise ValueError("Password must not exceed 128 characters.")
     if len(password or "") < max(8, min_length):
         missing.append(f"at least {max(8, min_length)} characters")
     if not _UPPER_RE.search(password or ""):

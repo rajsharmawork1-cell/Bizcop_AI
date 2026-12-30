@@ -10,7 +10,12 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.captcha import create_captcha_challenge
-from app.core.security import hash_password, needs_password_reencode, verify_password
+from app.core.security import (
+    hash_password,
+    needs_password_reencode,
+    validate_password_strength,
+    verify_password,
+)
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
@@ -70,6 +75,15 @@ def test_encoded_password_roundtrip_and_legacy_migration() -> None:
     assert not needs_password_reencode(encoded)
     assert verify_password("StrongPassword123!", encoded) is True
     assert verify_password("WrongPassword123!", encoded) is False
+
+
+def test_long_passwords_are_supported_without_truncation_bypass() -> None:
+    password = "LongSecurePassword123!With23Chars"
+    assert len(password) >= 23
+    validate_password_strength(password)
+    encoded = hash_password(password)
+    assert verify_password(password, encoded)
+    assert not verify_password(password[:-1], encoded)
 
     # Legacy un-encoded bcrypt hash remains verifiable and triggers re-encoding
     legacy = bcrypt.hashpw(b"LegacyPass123!", bcrypt.gensalt(rounds=4)).decode("utf-8")

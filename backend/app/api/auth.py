@@ -2,7 +2,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.captcha import create_captcha_challenge, verify_captcha_challenge
@@ -36,6 +36,7 @@ from app.models.auth import (
     Subscription,
     User,
 )
+from app.models.security_monitoring import LoginHistory
 from app.schemas.auth import (
     ChangePasswordRequest,
     ForgotPasswordRequest,
@@ -303,6 +304,24 @@ async def login(
     ua = request.headers.get("user-agent")
     res = await db.execute(select(User).where(User.email == email_norm))
     user = res.scalar_one_or_none()
+
+    if user is not None:
+        failed_cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
+        failed_count = (
+            await db.execute(
+                select(func.count(LoginHistory.id)).where(
+                    LoginHistory.user_id == user.id,
+                    LoginHistory.event_type == "LOGIN_FAILED",
+                    LoginHistory.created_at >= failed_cutoff,
+                )
+            )
+        ).scalar_one()
+        if int(failed_count or 0) >= 5:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed login attempts. Try again after 15 minutes.",
+            )
+
     if user is None or not verify_password(payload.password, user.password_hash):
         await record_auth_event(
             db,

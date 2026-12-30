@@ -150,6 +150,7 @@ class BusinessSummaryOut(BaseModel):
     primary_email: Optional[str] = None
     website_url: Optional[str] = None
     google_maps_url: Optional[str] = None
+    social_search_links: list[dict[str, str]] = []
     verification_status: str
     followup_status: str
     is_monitored: bool = False

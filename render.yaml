@@ -17,6 +17,8 @@ services:
         value: "false"
       - key: AI_PROVIDER
         value: disabled
+      - key: DISCOVERY_PROVIDER
+        value: hybrid
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL

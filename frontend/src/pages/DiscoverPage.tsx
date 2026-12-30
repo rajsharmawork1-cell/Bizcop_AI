@@ -1069,6 +1069,7 @@ export function DiscoverPage() {
                   <th className="py-2 pr-4">Business</th>
                   <th className="py-2 pr-4">Location</th>
                   <th className="py-2 pr-4">Website</th>
+                  <th className="py-2 pr-4">Social Search</th>
                   <th className="py-2 pr-4">Status</th>
                   <th className="py-2 text-right">Action</th>
                 </tr>
@@ -1101,6 +1102,21 @@ export function DiscoverPage() {
                     </td>
                     <td className="py-3 pr-4 text-xs text-slate-600 truncate max-w-[200px]">
                       {b.website_url || "None"}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <div className="flex max-w-[220px] flex-wrap gap-1">
+                        {(b.social_search_links || []).map((link) => (
+                          <a
+                            key={link.platform}
+                            href={link.web_search_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 hover:bg-blue-50"
+                          >
+                            {link.label}
+                          </a>
+                        ))}
+                      </div>
                     </td>
                     <td className="py-3 pr-4">
                       <Badge tone={classificationTone(b.website_classification)}>

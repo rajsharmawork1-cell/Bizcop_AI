@@ -58,6 +58,7 @@ from app.services.lead_crm import (
     ensure_lead_ownership,
     get_visible_user_ids,
 )
+from app.social.platform_search import build_platform_search_links
 from app.social.profile_manager import upsert_social_profiles_for_business
 
 router = APIRouter(tags=["Business Discovery & Records"])
@@ -182,6 +183,11 @@ async def _build_business_summary(db: AsyncSession, biz: Business) -> BusinessSu
         primary_email=biz.primary_email,
         website_url=biz.website_url,
         google_maps_url=_resolve_google_maps_url(biz, sources),
+        social_search_links=build_platform_search_links(
+            business_name=biz.name,
+            city=biz.city,
+            country=biz.country,
+        ),
         verification_status=biz.verification_status,
         followup_status=biz.followup_status,
         is_monitored=bool(biz.is_monitored),

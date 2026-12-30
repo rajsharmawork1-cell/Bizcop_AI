@@ -44,6 +44,13 @@ export interface BusinessSummary {
   primary_email?: string | null;
   website_url?: string | null;
   google_maps_url?: string | null;
+  social_search_links?: Array<{
+    platform: string;
+    label: string;
+    search_query: string;
+    app_search_url: string;
+    web_search_url: string;
+  }>;
   verification_status: string;
   followup_status: string;
   is_monitored?: boolean;
