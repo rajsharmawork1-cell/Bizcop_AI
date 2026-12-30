@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from auth_test_helpers import disable_captcha_for_test
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, text, update
 from sqlalchemy.exc import IntegrityError
@@ -38,6 +39,7 @@ async def gov_client_and_sessionmaker():
     async with gov_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_ensure_business_monitoring_columns_sync)
+    await disable_captcha_for_test(gov_engine)
 
     async def override_get_db():
         async with gov_session_local() as session:

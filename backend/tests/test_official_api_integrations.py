@@ -25,6 +25,7 @@ from app.core.config import get_settings  # noqa: E402
 
 get_settings.cache_clear()
 
+from auth_test_helpers import disable_captcha_for_test  # noqa: E402
 from sqlalchemy.ext.asyncio import (  # noqa: E402
     AsyncSession,
     async_sessionmaker,
@@ -61,6 +62,7 @@ async def setup_official_api_db():
     app.dependency_overrides[get_db] = _override_get_db
     async with _official_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    await disable_captcha_for_test(_official_engine)
     yield
     app.dependency_overrides.clear()
     await _official_engine.dispose()

@@ -32,6 +32,29 @@ _DETAILS_FIELD_MASK = (
     "businessStatus,rating,userRatingCount"
 )
 
+_CATEGORY_QUERY_EXPANSIONS: dict[str, tuple[str, ...]] = {
+    "dental": (
+        "dental clinic",
+        "dentist",
+        "dental hospital",
+        "dental services",
+        "dental solutions",
+    ),
+    "dentist": ("dentist", "dental clinic", "dental practice"),
+    "clinic": ("clinic", "medical clinic", "health clinic"),
+}
+
+
+def _category_queries(category: str, keyword: Optional[str]) -> list[str]:
+    if keyword:
+        return [keyword]
+
+    normalized = (category or "").strip().lower()
+    for key, variants in _CATEGORY_QUERY_EXPANSIONS.items():
+        if key in normalized:
+            return list(dict.fromkeys(variants))
+    return [category]
+
 
 class _TransientPlacesError(Exception):
     pass
@@ -150,13 +173,17 @@ async def search_google_places_businesses(
         }
 
     loc_parts = [p for p in [locality, city, state, country] if p]
-    base_query = (keyword or category).strip()
-    text_query = f"{base_query} in {', '.join(loc_parts)}" if loc_parts else base_query
+    location_text = ", ".join(loc_parts)
+    query_variants = _category_queries(category, keyword)
+    text_queries = [
+        f"{variant} in {location_text}" if location_text else variant
+        for variant in query_variants
+    ]
     capped_limit = max(1, min(limit, 40))
 
     ckey = _cache_key(
         "gplaces_search",
-        {"q": text_query.lower(), "limit": capped_limit, "exclude_closed": exclude_closed},
+        {"q": "|".join(text_queries).lower(), "limit": capped_limit, "exclude_closed": exclude_closed},
     )
     cached = discovery_cache.get(ckey)
     if cached is not None:
@@ -174,52 +201,57 @@ async def search_google_places_businesses(
     pages_fetched = 0
 
     try:
-        while len(raw_places) < capped_limit and pages_fetched < 2:
-            await provider_rate_limiter.wait_if_needed("google_places", settings.DISCOVERY_RATE_LIMIT_SECONDS)
-            body: dict[str, Any] = {
-                "textQuery": text_query,
-                "pageSize": min(20, capped_limit - len(raw_places)),
-            }
-            if next_page_token:
-                body["pageToken"] = next_page_token
-
-            async def _post_page(req_body: dict[str, Any] = body) -> httpx.Response:
-                async with httpx.AsyncClient(timeout=20.0) as client:
-                    r = await client.post(url, headers=headers, json=req_body)
-                    if r.status_code >= 500:
-                        raise _TransientPlacesError(f"HTTP {r.status_code}")
-                    return r
-
-            resp = await fetch_with_retries(
-                _post_page,
-                retries=2,
-                backoff_seconds=0.5,
-                retry_exceptions=(_TransientPlacesError, httpx.TimeoutException, httpx.ConnectError),
-            )
-            if resp.status_code != 200:
-                try:
-                    err_json = resp.json()
-                except Exception:
-                    err_json = {}
-                api_status, msg = classify_google_api_error(resp.status_code, err_json)
-                return {
-                    "records": [],
-                    "filtered_closed_count": 0,
-                    "source": "Google Places API",
-                    "attribution": GOOGLE_PLACES_ATTRIBUTION,
-                    "configured": True,
-                    "api_status": api_status,
-                    "collected_at": collected_at,
-                    "warning": f"Google Places API ({api_status}): {msg}",
-                    "cached": False,
-                }
-
-            data = resp.json()
-            raw_places.extend(data.get("places") or [])
-            next_page_token = data.get("nextPageToken")
-            pages_fetched += 1
-            if not next_page_token:
+        for text_query in text_queries:
+            if len(raw_places) >= capped_limit:
                 break
+            while len(raw_places) < capped_limit and pages_fetched < 2:
+                await provider_rate_limiter.wait_if_needed("google_places", settings.DISCOVERY_RATE_LIMIT_SECONDS)
+                body: dict[str, Any] = {
+                    "textQuery": text_query,
+                    "pageSize": min(20, capped_limit - len(raw_places)),
+                }
+                if next_page_token:
+                    body["pageToken"] = next_page_token
+
+                async def _post_page(req_body: dict[str, Any] = body) -> httpx.Response:
+                    async with httpx.AsyncClient(timeout=20.0) as client:
+                        r = await client.post(url, headers=headers, json=req_body)
+                        if r.status_code >= 500:
+                            raise _TransientPlacesError(f"HTTP {r.status_code}")
+                        return r
+
+                resp = await fetch_with_retries(
+                    _post_page,
+                    retries=2,
+                    backoff_seconds=0.5,
+                    retry_exceptions=(_TransientPlacesError, httpx.TimeoutException, httpx.ConnectError),
+                )
+                if resp.status_code != 200:
+                    try:
+                        err_json = resp.json()
+                    except Exception:
+                        err_json = {}
+                    api_status, msg = classify_google_api_error(resp.status_code, err_json)
+                    return {
+                        "records": [],
+                        "filtered_closed_count": 0,
+                        "source": "Google Places API",
+                        "attribution": GOOGLE_PLACES_ATTRIBUTION,
+                        "configured": True,
+                        "api_status": api_status,
+                        "collected_at": collected_at,
+                        "warning": f"Google Places API ({api_status}): {msg}",
+                        "cached": False,
+                    }
+
+                data = resp.json()
+                raw_places.extend(data.get("places") or [])
+                next_page_token = data.get("nextPageToken")
+                pages_fetched += 1
+                if not next_page_token:
+                    break
+            next_page_token = None
+            pages_fetched = 0
     except (httpx.HTTPError, _TransientPlacesError, ValueError) as exc:
         return {
             "records": [],

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from auth_test_helpers import disable_captcha_for_test
 from httpx import ASGITransport, AsyncClient
 from PIL import Image
 from sqlalchemy import text
@@ -40,6 +41,7 @@ async def profile_img_client():
         await conn.execute(
             text("ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_path VARCHAR(500)")
         ) if conn.dialect.name != "sqlite" else None
+    await disable_captcha_for_test(test_engine)
 
     async def override_get_db():
         async with session_local() as session:

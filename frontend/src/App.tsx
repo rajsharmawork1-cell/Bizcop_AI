@@ -21,7 +21,6 @@ const FollowUpsPage = lazy(() => import("@/pages/FollowUpsPage").then((m) => ({ 
 const ApiManagementPage = lazy(() => import("@/pages/ApiManagementPage").then((m) => ({ default: m.ApiManagementPage })));
 const SocialAuditPage = lazy(() => import("@/pages/SocialAuditPage").then((m) => ({ default: m.SocialAuditPage })));
 const MonitoringPage = lazy(() => import("@/pages/MonitoringPage").then((m) => ({ default: m.MonitoringPage })));
-const ContactInquiriesPage = lazy(() => import("@/pages/ContactInquiriesPage").then((m) => ({ default: m.ContactInquiriesPage })));
 const RemoteJobsPage = lazy(() => import("@/pages/RemoteJobsPage").then((m) => ({ default: m.RemoteJobsPage })));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -111,7 +110,6 @@ export function App() {
               <Route path="/admin/security" element={<SecurityMonitoringPage />} />
               <Route path="/admin/api-management" element={<ApiManagementPage />} />
               <Route path="/admin/login-management" element={<AdminPage />} />
-              <Route path="/admin/contact-inquiries" element={<ContactInquiriesPage />} />
               <Route path="/followups" element={<FollowUpsPage />} />
               <Route path="/organizations" element={<OrganizationManagementPage />} />
             </Route>

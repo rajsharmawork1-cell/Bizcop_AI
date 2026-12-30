@@ -97,12 +97,15 @@ def _is_duplicate_candidate(existing: Business, incoming: dict[str, Any]) -> boo
     ex_phone = normalize_phone(existing.primary_phone)
 
     if inc_norm_name and existing.normalized_name == inc_norm_name:
-        if inc_phone and ex_phone and inc_phone == ex_phone:
-            return True
         inc_city = (incoming.get("city") or "").strip().lower()
         ex_city = (existing.city or "").strip().lower()
-        inc_addr = normalize_address(incoming.get("address"))
-        ex_addr = normalize_address(existing.address)
+        if inc_city and ex_city and inc_city == ex_city:
+            inc_addr = normalize_address(incoming.get("address"))
+            ex_addr = normalize_address(existing.address)
+            if not inc_addr or not ex_addr:
+                return True
+        if inc_phone and ex_phone and inc_phone == ex_phone:
+            return True
         if inc_city and ex_city and inc_city == ex_city:
             if not inc_addr or not ex_addr or inc_addr[:18] == ex_addr[:18]:
                 return True

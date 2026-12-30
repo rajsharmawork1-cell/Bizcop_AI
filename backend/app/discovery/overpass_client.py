@@ -21,6 +21,7 @@ CATEGORY_TAG_MAP: dict[str, list[tuple[str, str]]] = {
     "clinic": [("amenity", "clinic"), ("amenity", "doctors"), ("amenity", "hospital")],
     "hospital": [("amenity", "hospital"), ("amenity", "clinic")],
     "dentist": [("amenity", "dentist")],
+    "dental": [("amenity", "dentist"), ("healthcare", "dentist"), ("healthcare", "clinic")],
     "pharmacy": [("amenity", "pharmacy")],
     "gym": [("leisure", "fitness_centre"), ("leisure", "sports_centre")],
     "salon": [("shop", "hairdresser"), ("shop", "beauty")],

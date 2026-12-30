@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { ContactSection } from "@/components/ContactSection";
 import { HelpChatbot } from "@/components/HelpChatbot";
 
 export function LandingPage() {
@@ -32,7 +31,6 @@ export function LandingPage() {
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
             <a href="#features" className="hover:text-slate-900">Features</a>
             <a href="#how-it-works" className="hover:text-slate-900">How it works</a>
-            <a href="#contact" className="hover:text-slate-900">Contact</a>
           </nav>
           <div className="hidden md:flex items-center gap-3">
             <Link
@@ -66,9 +64,6 @@ export function LandingPage() {
               </a>
               <a href="#how-it-works" onClick={() => setMenuOpen(false)} className="rounded-lg px-3 py-2 hover:bg-slate-100">
                 How it works
-              </a>
-              <a href="#contact" onClick={() => setMenuOpen(false)} className="rounded-lg px-3 py-2 hover:bg-slate-100">
-                Contact
               </a>
             </nav>
             <div className="flex flex-col gap-2 pt-2 border-t border-slate-100">
@@ -227,8 +222,6 @@ export function LandingPage() {
           </p>
         </div>
       </section>
-
-      <ContactSection />
 
       <footer className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-7 text-xs text-slate-500 sm:flex-row sm:px-6">
         <span>BizScope AI · Business research, with the evidence kept in view.</span>

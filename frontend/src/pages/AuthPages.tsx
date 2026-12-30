@@ -39,29 +39,43 @@ function useCaptchaChallenge() {
       loading: true,
       error: "",
     }));
-    try {
-      const res = await api.get<{
-        required: boolean;
-        captcha_id: string;
-        image_data_url: string;
-      }>("/auth/captcha");
-      if (!res.data.captcha_id || !res.data.image_data_url) {
-        throw new Error("CAPTCHA response did not contain a challenge.");
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const res = await api.get<{
+          required: boolean;
+          captcha_id: string;
+          image_data_url: string;
+        }>("/auth/captcha", {
+          timeout: 180000,
+        });
+        if (!res.data.captcha_id || !res.data.image_data_url) {
+          throw new Error("CAPTCHA response did not contain a challenge.");
+        }
+        setState((prev) => ({
+          ...prev,
+          required: Boolean(res.data.required),
+          captchaId: res.data.captcha_id,
+          imageDataUrl: res.data.image_data_url,
+          loading: false,
+        }));
+        return;
+      } catch (error) {
+        lastError = error;
+        if (attempt < 2) {
+          await new Promise((resolve) => window.setTimeout(resolve, 1500 * (attempt + 1)));
+        }
       }
-      setState((prev) => ({
-        ...prev,
-        required: Boolean(res.data.required),
-        captchaId: res.data.captcha_id,
-        imageDataUrl: res.data.image_data_url,
-        loading: false,
-      }));
-    } catch {
-      setState((prev) => ({
-        ...prev,
-        loading: false,
-        error: "Could not load CAPTCHA. Check your connection and refresh to retry.",
-      }));
     }
+
+    setState((prev) => ({
+      ...prev,
+      loading: false,
+      error:
+        lastError instanceof Error
+          ? `The secure login service is still starting. ${lastError.message} Refresh to retry.`
+          : "Could not load CAPTCHA. Refresh to retry.",
+    }));
   }, []);
 
   useEffect(() => {

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from auth_test_helpers import disable_captcha_for_test
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -27,6 +28,7 @@ async def org_mgmt_client():
     )
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    await disable_captcha_for_test(test_engine)
 
     async def override_get_db():
         async with session_local() as session:
