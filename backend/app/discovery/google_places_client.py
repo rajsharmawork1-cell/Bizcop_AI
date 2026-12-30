@@ -32,28 +32,8 @@ _DETAILS_FIELD_MASK = (
     "businessStatus,rating,userRatingCount"
 )
 
-_CATEGORY_QUERY_EXPANSIONS: dict[str, tuple[str, ...]] = {
-    "dental": (
-        "dental clinic",
-        "dentist",
-        "dental hospital",
-        "dental services",
-        "dental solutions",
-    ),
-    "dentist": ("dentist", "dental clinic", "dental practice"),
-    "clinic": ("clinic", "medical clinic", "health clinic"),
-}
-
-
 def _category_queries(category: str, keyword: Optional[str]) -> list[str]:
-    if keyword:
-        return [keyword]
-
-    normalized = (category or "").strip().lower()
-    for key, variants in _CATEGORY_QUERY_EXPANSIONS.items():
-        if key in normalized:
-            return list(dict.fromkeys(variants))
-    return [category]
+    return [keyword.strip() if keyword and keyword.strip() else (category or "general business").strip()]
 
 
 class _TransientPlacesError(Exception):
@@ -179,7 +159,7 @@ async def search_google_places_businesses(
         f"{variant} in {location_text}" if location_text else variant
         for variant in query_variants
     ]
-    capped_limit = max(1, min(limit, 40))
+    capped_limit = max(1, min(limit, 60))
 
     ckey = _cache_key(
         "gplaces_search",
@@ -197,6 +177,7 @@ async def search_google_places_businesses(
     }
 
     raw_places: list[dict[str, Any]] = []
+    seen_place_ids: set[str] = set()
     next_page_token: Optional[str] = None
     pages_fetched = 0
 
@@ -204,7 +185,7 @@ async def search_google_places_businesses(
         for text_query in text_queries:
             if len(raw_places) >= capped_limit:
                 break
-            while len(raw_places) < capped_limit and pages_fetched < 2:
+            while len(raw_places) < capped_limit and pages_fetched < 3:
                 await provider_rate_limiter.wait_if_needed("google_places", settings.DISCOVERY_RATE_LIMIT_SECONDS)
                 body: dict[str, Any] = {
                     "textQuery": text_query,
@@ -245,7 +226,13 @@ async def search_google_places_businesses(
                     }
 
                 data = resp.json()
-                raw_places.extend(data.get("places") or [])
+                for place in data.get("places") or []:
+                    place_id = place.get("id")
+                    if place_id and place_id in seen_place_ids:
+                        continue
+                    if place_id:
+                        seen_place_ids.add(place_id)
+                    raw_places.append(place)
                 next_page_token = data.get("nextPageToken")
                 pages_fetched += 1
                 if not next_page_token:
